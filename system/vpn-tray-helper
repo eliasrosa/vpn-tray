@@ -108,7 +108,8 @@ def current_dns_mode(name):
                 if key.strip() == "DNS_MODE" and value.strip() in DNS_MODES:
                     return value.strip()
     except OSError:
-        pass
+        # Perfil novo (ainda sem .args) ou ilegível: sem DNS_MODE, vale o padrão (auto).
+        return ""
     return ""
 
 
