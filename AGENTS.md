@@ -101,7 +101,7 @@ Antes de mexer, leia [docs/architecture.md](docs/architecture.md) e [docs/develo
 
 - GTK (`gi`) só pode aparecer em `vpntray/entrypoints/tray/`.
 - Um adaptador novo também precisa da versão em `adapters/memory.py`, para os testes e o demo.
-- O helper root (`system/vpn-tray-helper`) é **autocontido**: não importe o pacote nele. Ao mudar a validação, mude nos dois lugares e acrescente um caso em `tests/test_contract_helper.py`.
+- O helper root (`system/vpn-tray-helper`) e o lançador da unit (`system/vpn-tray-run`) são **autocontidos**: não importe o pacote neles. Ao mudar a validação, mude nos dois lugares e acrescente um caso em `tests/test_contract_helper.py`.
 
 O arquivo `tests/test_architecture.py` reprova violações dessas fronteiras.
 

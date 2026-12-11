@@ -11,6 +11,7 @@ Uso:
 
 Só grava em /etc/openfortivpn/NAME.conf (0600) e NAME.args (0644), com um
 conjunto fechado de chaves — nada de pppd-plugin, user-agent arbitrário etc.
+O DNS_MODE ajustado à mão no .args é mantido se for um dos modos válidos.
 """
 
 import json
@@ -29,6 +30,7 @@ USER_RE = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+DNS_MODES = ("auto", "resolvconf", "file", "off")  # lidos pelo vpn-tray-run
 
 
 def die(msg, code=2):
@@ -97,8 +99,22 @@ def cmd_add():
     print(f"perfil {name} gravado")
 
 
+def current_dns_mode(name):
+    """DNS_MODE ajustado à mão no .args (mantido ao regravar o perfil)."""
+    try:
+        with open(os.path.join(CONF_DIR, name + ".args")) as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                if key.strip() == "DNS_MODE" and value.strip() in DNS_MODES:
+                    return value.strip()
+    except OSError:
+        pass
+    return ""
+
+
 def write_args(name, host, port, auth):
     extra = "--saml-login" if auth == "saml" else ""
+    dns_mode = current_dns_mode(name)
     content = (
         "# lido pelo vpn-tray@.service e pelo app (sem segredos aqui)\n"
         f"EXTRA_ARGS={extra}\n"
@@ -106,6 +122,8 @@ def write_args(name, host, port, auth):
         f"VPN_PORT={port}\n"
         f"VPN_AUTH={auth}\n"
     )
+    if dns_mode:
+        content += f"DNS_MODE={dns_mode}\n"
     write_file(os.path.join(CONF_DIR, name + ".args"), content, 0o644)
 
 

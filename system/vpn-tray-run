@@ -1,0 +1,59 @@
+#!/bin/sh
+# Lançador do openfortivpn para o vpn-tray@.service (roda como root).
+#
+# Uso: vpn-tray-run OPENFORTIVPN NOME [argumentos extras...]
+#
+# Escolhe como a VPN mexe no DNS, pelo DNS_MODE do /etc/openfortivpn/NOME.args:
+#   auto        (padrão) systemd-resolved em uso -> --use-resolvconf=1, que põe
+#               os DNS da VPN na interface (ppp0) em vez do topo do
+#               /etc/resolv.conf; sem resolved, não acrescenta nada.
+#   resolvconf  sempre --use-resolvconf=1.
+#   file        --use-resolvconf=0: o openfortivpn escreve no /etc/resolv.conf.
+#   off         --set-dns=0: a VPN não mexe em DNS.
+#
+# Autocontido, como o helper: não lê nada do repositório.
+set -eu
+
+RESOLV_CONF=${VPN_TRAY_RESOLV_CONF:-/etc/resolv.conf}
+RESOLVED_DIR=${VPN_TRAY_RESOLVED_DIR:-/run/systemd/resolve}
+RESOLVCONF=${VPN_TRAY_RESOLVCONF:-/usr/sbin/resolvconf}
+
+die() {
+  echo "vpn-tray-run: $*" >&2
+  exit 2
+}
+
+[ "$#" -ge 2 ] || die "uso: vpn-tray-run OPENFORTIVPN NOME [argumentos...]"
+ofv=$1
+name=$2
+shift 2
+
+# Mesma regra de nome do helper: a-z, 0-9, - e _, até 32, sem começar com - ou _.
+case "$name" in
+  "" | [!a-z0-9]* | *[!a-z0-9_-]*) die "nome inválido: $name" ;;
+esac
+[ "${#name}" -le 32 ] || die "nome inválido: $name"
+
+# O resolv.conf é o do systemd-resolved e o resolvconf que o openfortivpn chama existe.
+uses_resolved() {
+  target=$(readlink -f "$RESOLV_CONF" 2>/dev/null) || return 1
+  case "$target" in
+    "$RESOLVED_DIR"/*) ;;
+    *) return 1 ;;
+  esac
+  [ -x "$RESOLVCONF" ]
+}
+
+case "${DNS_MODE:-auto}" in
+  auto)
+    if uses_resolved; then
+      set -- --use-resolvconf=1 "$@"
+    fi
+    ;;
+  resolvconf) set -- --use-resolvconf=1 "$@" ;;
+  file) set -- --use-resolvconf=0 "$@" ;;
+  off) set -- --set-dns=0 "$@" ;;
+  *) die "DNS_MODE inválido: ${DNS_MODE} (use auto, resolvconf, file ou off)" ;;
+esac
+
+exec "$ofv" -c "/etc/openfortivpn/$name.conf" "$@"

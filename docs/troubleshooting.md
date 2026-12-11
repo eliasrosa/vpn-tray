@@ -32,22 +32,34 @@ O VPN Tray só garante o túnel. Com `vpnctl status` em `conectada`, o problema 
 
 ### DNS da VPN
 
-A unit sobe o openfortivpn com `--use-resolvconf=1`: os DNS que o gateway manda vão para o `resolvconf`, e não direto para o `/etc/resolv.conf`.
+A unit não chama o openfortivpn direto: passa pelo lançador `vpn-tray-run`, que escolhe como a VPN mexe no DNS pelo `DNS_MODE` do perfil.
 
-- **Com systemd-resolved** (Ubuntu, Mint, Fedora…), o `resolvconf` é o `resolvectl`. Os DNS da VPN viram **DNS da interface** (`ppp0`), e o `/etc/resolv.conf` continua só com o `127.0.0.53`. Quem decide para onde vai cada consulta é o resolved: um domínio que outra interface reivindica (ex.: `~ts.net` do MagicDNS do Tailscale) continua indo para ela, e o resto vai para todos os DNS ao mesmo tempo, valendo a primeira resposta positiva. Um NXDOMAIN do DNS da VPN não derruba mais nome que outra interface resolve.
-- **Sem `resolvconf`**, o openfortivpn volta ao jeito antigo e põe os DNS da VPN no topo do `/etc/resolv.conf`.
+| `DNS_MODE` | O que faz |
+|---|---|
+| `auto` (padrão, também quando falta) | Se o sistema usa o **systemd-resolved** (o `/etc/resolv.conf` aponta para `/run/systemd/resolve/…` e existe o `/usr/sbin/resolvconf`), passa `--use-resolvconf=1`. Senão, não acrescenta nada: vale o que o openfortivpn e o `.conf` já fazem. |
+| `resolvconf` | Sempre `--use-resolvconf=1`. |
+| `file` | `--use-resolvconf=0`: o openfortivpn põe os DNS da VPN no topo do `/etc/resolv.conf` (o jeito antigo). |
+| `off` | `--set-dns=0`: a VPN não mexe em DNS. |
+
+**Por que o `auto` existe.** Com o systemd-resolved, o openfortivpn escrevia os DNS da VPN antes do `127.0.0.53` no `/etc/resolv.conf`. O glibc pergunta primeiro a eles, e um NXDOMAIN deles derruba nome que outra interface resolveria (ex.: `*.ts.net` do MagicDNS do Tailscale, ou um domínio da rede de casa). Pelo `resolvconf`, que no resolved é o `resolvectl`, os DNS da VPN viram **DNS da interface** (`ppp0`), e o resolved decide para onde vai cada consulta. Um domínio que outra interface reivindica (ex.: `~ts.net`) continua indo para ela. O resto vai para todos os DNS ao mesmo tempo, valendo a primeira resposta positiva.
+
+**Para mudar o modo de um perfil**, acrescente a linha no `.args` dele (pede `sudo`, porque o arquivo é do root) e reconecte:
+
+```bash
+echo DNS_MODE=file | sudo tee -a /etc/openfortivpn/work.args
+```
+
+O `.args` não tem segredo. O lançador só aceita os quatro valores acima e recusa a conexão com qualquer outro. Regravar o perfil pelo ícone mantém o `DNS_MODE`.
 
 Para conferir com a VPN ligada:
 
 ```bash
-resolvectl dns ppp0             # os DNS da VPN na interface
-grep nameserver /etc/resolv.conf  # só 127.0.0.53
+resolvectl dns ppp0               # com resolvconf: os DNS da VPN na interface
+grep nameserver /etc/resolv.conf  # com resolvconf: só 127.0.0.53
 getent hosts <nome-interno>       # resolve pela VPN
 ```
 
-Para a VPN não mexer em DNS nenhum, ponha `set-dns = 0` no `.conf` do perfil.
-
-Quem instalou antes desta mudança precisa rodar o `./install.sh` de novo (ele regrava a unit) e reconectar a VPN.
+Quem instalou antes desta mudança precisa rodar o `./install.sh` de novo, que instala o lançador e regrava a unit, e reconectar a VPN.
 
 ### O agente não vê as ferramentas `vpn_*`
 
