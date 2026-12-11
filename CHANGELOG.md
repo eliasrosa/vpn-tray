@@ -3,6 +3,20 @@
 Todas as mudanças relevantes deste projeto. Seguimos o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 Este arquivo é atualizado automaticamente pelo semantic-release a partir dos commits.
 
+## [1.0.2](https://github.com/eliasrosa/vpn-tray/compare/v1.0.1...v1.0.2) (2026-12-11)
+
+### Correções
+
+* **dns:** modo de DNS por perfil, com auto pelo systemd-resolved ([#4](https://github.com/eliasrosa/vpn-tray/issues/4)) ([37133ed](https://github.com/eliasrosa/vpn-tray/commit/37133ededfa0d3fa4e793e749081bfc3e60112a6))
+
+### Documentação
+
+* **changelog:** mantém a introdução no topo, acima das versões ([03b7def](https://github.com/eliasrosa/vpn-tray/commit/03b7def423b80a308bb0ddc150d0b6c728d92f69))
+
+### Refatoração
+
+* arquitetura hexagonal, docs separadas e guardrails do repositório ([210ad1e](https://github.com/eliasrosa/vpn-tray/commit/210ad1e19851cf738901d8f42b82cc782c7775b3))
+
 ## [1.0.1](https://github.com/eliasrosa/vpn-tray/compare/v1.0.0...v1.0.1) (2026-11-23)
 
 ### Correções
