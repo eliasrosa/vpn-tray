@@ -28,7 +28,26 @@ O servidor apresentou um certificado fora da lista de confiança. Use **Confiar 
 
 ### A VPN conecta mas não alcanço um serviço interno
 
-O VPN Tray só garante o túnel. Com `vpnctl status` em `conectada`, o problema está em rota, DNS ou no próprio serviço. Para conferir a rota e o DNS que a VPN aplicou, veja `vpnctl logs -n 40`.
+O VPN Tray só garante o túnel. Com `vpnctl status` em `conectada`, o problema está em rota, DNS ou no próprio serviço. Para conferir a rota e o DNS que a VPN aplicou, veja `vpnctl logs -n 40` e o [DNS da VPN](#dns-da-vpn) abaixo.
+
+### DNS da VPN
+
+A unit sobe o openfortivpn com `--use-resolvconf=1`: os DNS que o gateway manda vão para o `resolvconf`, e não direto para o `/etc/resolv.conf`.
+
+- **Com systemd-resolved** (Ubuntu, Mint, Fedora…), o `resolvconf` é o `resolvectl`. Os DNS da VPN viram **DNS da interface** (`ppp0`), e o `/etc/resolv.conf` continua só com o `127.0.0.53`. Quem decide para onde vai cada consulta é o resolved: um domínio que outra interface reivindica (ex.: `~ts.net` do MagicDNS do Tailscale) continua indo para ela, e o resto vai para todos os DNS ao mesmo tempo, valendo a primeira resposta positiva. Um NXDOMAIN do DNS da VPN não derruba mais nome que outra interface resolve.
+- **Sem `resolvconf`**, o openfortivpn volta ao jeito antigo e põe os DNS da VPN no topo do `/etc/resolv.conf`.
+
+Para conferir com a VPN ligada:
+
+```bash
+resolvectl dns ppp0             # os DNS da VPN na interface
+grep nameserver /etc/resolv.conf  # só 127.0.0.53
+getent hosts <nome-interno>       # resolve pela VPN
+```
+
+Para a VPN não mexer em DNS nenhum, ponha `set-dns = 0` no `.conf` do perfil.
+
+Quem instalou antes desta mudança precisa rodar o `./install.sh` de novo (ele regrava a unit) e reconectar a VPN.
 
 ### O agente não vê as ferramentas `vpn_*`
 

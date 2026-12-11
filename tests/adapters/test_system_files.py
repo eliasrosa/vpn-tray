@@ -159,6 +159,22 @@ def test_unit_valida(tmp_path):
     assert problems == []
 
 
+def test_unit_entrega_dns_ao_resolvconf():
+    """DNS da VPN por interface (systemd-resolved), sem reescrever o resolv.conf.
+
+    Com o resolv.conf apontando para o stub do systemd-resolved, o openfortivpn
+    punha os DNS da VPN antes do 127.0.0.53; eles respondem NXDOMAIN para nomes
+    que outras interfaces resolvem (ex.: MagicDNS do Tailscale) e o glibc para
+    ali. Pelo resolvconf, os DNS vão para o link da VPN e o resolved roteia.
+    """
+    tpl = Path(ROOT, "system", "vpn-tray@.service").read_text()
+    exec_start = next(ln for ln in tpl.splitlines() if ln.startswith("ExecStart="))
+    assert "--use-resolvconf=1" in exec_start
+    assert exec_start.index("--use-resolvconf=1") < exec_start.index("$EXTRA_ARGS"), (
+        "o perfil ainda pode sobrescrever"
+    )
+
+
 @pytest.mark.parametrize("script", ["install.sh", "uninstall.sh"])
 def test_scripts_sintaxe(script):
     subprocess.run(["bash", "-n", os.path.join(ROOT, script)], check=True)
