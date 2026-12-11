@@ -55,6 +55,20 @@ def test_add_senha_fica_so_no_conf(helper, monkeypatch, tmp_path):
     assert "s3nh4-xyz" not in (tmp_path / "s.args").read_text()
 
 
+def test_add_mantem_dns_mode_ajustado_a_mao(helper, monkeypatch, tmp_path):
+    add(helper, monkeypatch, name="c", host="host.example")
+    args = tmp_path / "c.args"
+    args.write_text(args.read_text() + "DNS_MODE=file\n")
+    add(helper, monkeypatch, name="c", host="outro.example")
+    assert "DNS_MODE=file" in args.read_text() and "VPN_HOST=outro.example" in args.read_text()
+
+
+def test_add_descarta_dns_mode_invalido(helper, monkeypatch, tmp_path):
+    (tmp_path / "c.args").write_text("DNS_MODE=x --pppd-plugin=/tmp/p.so\n")
+    add(helper, monkeypatch, name="c", host="host.example")
+    assert "DNS_MODE" not in (tmp_path / "c.args").read_text()
+
+
 def test_trust_nao_duplica(helper, monkeypatch, tmp_path):
     add(helper, monkeypatch, name="c", host="host.example")
     helper.cmd_trust("c", "AB" * 32)
@@ -151,7 +165,12 @@ def test_unit_valida(tmp_path):
     tpl = Path(ROOT, "system", "vpn-tray@.service").read_text()
     assert "@OPENFORTIVPN@" in tpl, "o install.sh troca pelo caminho real"
     dst = tmp_path / "vpn-tray@teste.service"
-    dst.write_text(tpl.replace("@OPENFORTIVPN@", shutil.which("true") or "/bin/true"))
+    assert "@LIBEXEC@" in tpl, "o install.sh troca pela pasta do lançador"
+    dst.write_text(
+        tpl.replace("@OPENFORTIVPN@", shutil.which("true") or "/bin/true").replace(
+            "@LIBEXEC@", os.path.join(ROOT, "system")
+        )
+    )
     r = subprocess.run(["systemd-analyze", "verify", str(dst)], capture_output=True, text=True, check=False)
     problems = [
         ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip() and "/etc/openfortivpn/teste" not in ln
@@ -162,3 +181,104 @@ def test_unit_valida(tmp_path):
 @pytest.mark.parametrize("script", ["install.sh", "uninstall.sh"])
 def test_scripts_sintaxe(script):
     subprocess.run(["bash", "-n", os.path.join(ROOT, script)], check=True)
+
+
+# ------------------------------------------------------------ lançador (DNS)
+RUN = os.path.join(ROOT, "system", "vpn-tray-run")
+
+
+@pytest.fixture
+def lancador(tmp_path):
+    """Roda o system/vpn-tray-run com um openfortivpn falso que só imprime os argumentos.
+
+    Os caminhos do resolv.conf e do resolvconf vêm do ambiente só nos testes;
+    em produção valem os padrões (/etc/resolv.conf e /usr/sbin/resolvconf).
+    """
+    fake = tmp_path / "openfortivpn"
+    fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    fake.chmod(0o755)
+    stub = tmp_path / "run" / "systemd" / "resolve" / "stub-resolv.conf"
+    stub.parent.mkdir(parents=True)
+    stub.write_text("nameserver 127.0.0.53\n")
+    static = tmp_path / "resolv.static"
+    static.write_text("nameserver 192.0.2.1\n")
+    resolvectl = tmp_path / "resolvectl"
+    resolvectl.write_text("#!/bin/sh\n")
+    resolvectl.chmod(0o755)
+    link = tmp_path / "resolv.conf"
+    rc_link = tmp_path / "resolvconf"
+
+    def run(*args, mode=None, resolved=True, resolvconf=True):
+        for p in (link, rc_link):
+            if p.is_symlink() or p.exists():
+                p.unlink()
+        link.symlink_to(stub if resolved else static)
+        if resolvconf:
+            rc_link.symlink_to(resolvectl)
+        env = {
+            "PATH": os.environ["PATH"],
+            "VPN_TRAY_RESOLV_CONF": str(link),
+            "VPN_TRAY_RESOLVED_DIR": str(stub.parent),
+            "VPN_TRAY_RESOLVCONF": str(rc_link),
+        }
+        if mode is not None:
+            env["DNS_MODE"] = mode
+        r = subprocess.run([RUN, str(fake), *args], capture_output=True, text=True, env=env, check=False)
+        return r.returncode, r.stdout.splitlines(), r.stderr
+
+    return run
+
+
+def test_lancador_auto_com_resolved_usa_resolvconf(lancador):
+    """DNS da VPN por interface no systemd-resolved, sem reescrever o resolv.conf.
+
+    Com o resolv.conf apontando para o stub do resolved, o openfortivpn punha os
+    DNS da VPN antes do 127.0.0.53; eles respondem NXDOMAIN para nomes que outras
+    interfaces resolvem (ex.: MagicDNS do Tailscale) e o glibc para ali.
+    """
+    code, argv, _ = lancador("work", "--saml-login")
+    assert code == 0
+    assert argv == ["-c", "/etc/openfortivpn/work.conf", "--use-resolvconf=1", "--saml-login"]
+
+
+@pytest.mark.parametrize("resolved,resolvconf", [(False, True), (True, False), (False, False)])
+def test_lancador_auto_sem_resolved_nao_muda_nada(lancador, resolved, resolvconf):
+    """Sem resolved (ou sem resolvconf), vale o que o openfortivpn e o .conf já fazem."""
+    code, argv, _ = lancador("work", resolved=resolved, resolvconf=resolvconf)
+    assert code == 0
+    assert argv == ["-c", "/etc/openfortivpn/work.conf"]
+
+
+@pytest.mark.parametrize(
+    "mode,resolved,esperado",
+    [
+        ("auto", True, ["--use-resolvconf=1"]),
+        ("", True, ["--use-resolvconf=1"]),
+        ("resolvconf", False, ["--use-resolvconf=1"]),
+        ("file", True, ["--use-resolvconf=0"]),
+        ("off", True, ["--set-dns=0"]),
+    ],
+)
+def test_lancador_dns_mode_do_perfil(lancador, mode, resolved, esperado):
+    code, argv, _ = lancador("work", mode=mode, resolved=resolved)
+    assert code == 0
+    assert argv == ["-c", "/etc/openfortivpn/work.conf", *esperado]
+
+
+@pytest.mark.parametrize("mode", ["AUTO", "resolvconf --pppd-plugin=x", "x"])
+def test_lancador_recusa_dns_mode_invalido(lancador, mode):
+    code, argv, err = lancador("work", mode=mode)
+    assert code != 0 and argv == [] and "DNS_MODE" in err
+
+
+@pytest.mark.parametrize("name", ["../x", "a/b", "", "-c"])
+def test_lancador_recusa_nome_invalido(lancador, name):
+    code, argv, _ = lancador(name)
+    assert code != 0 and argv == []
+
+
+def test_unit_usa_o_lancador():
+    tpl = Path(ROOT, "system", "vpn-tray@.service").read_text()
+    exec_start = next(ln for ln in tpl.splitlines() if ln.startswith("ExecStart="))
+    assert exec_start.split()[:3] == ["ExecStart=@LIBEXEC@/vpn-tray-run", "@OPENFORTIVPN@", "%i"]
+    assert exec_start.endswith("$EXTRA_ARGS")

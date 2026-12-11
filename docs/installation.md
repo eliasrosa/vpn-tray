@@ -42,7 +42,8 @@ Parte de sistema, com `sudo` (uma vez):
 |---|---|
 | Helper root (validação e escrita de perfis) | `/usr/local/libexec/vpn-tray/vpn-tray-helper` |
 | Modelo da regra do polkit | `/usr/local/libexec/vpn-tray/50-vpn-tray.rules.in` |
-| Unit do systemd, apontando para o `openfortivpn` do `PATH` | `/etc/systemd/system/vpn-tray@.service` |
+| Lançador do openfortivpn, que escolhe o modo de DNS do perfil ([DNS da VPN](troubleshooting.md#dns-da-vpn)) | `/usr/local/libexec/vpn-tray/vpn-tray-run` |
+| Unit do systemd, apontando para o lançador e para o `openfortivpn` do `PATH` | `/etc/systemd/system/vpn-tray@.service` |
 | Regra do polkit, gerada a partir da política (que é mantida se já existir) | `/etc/polkit-1/rules.d/50-vpn-tray.rules` |
 | Política | `/etc/vpn-tray/policy.json` |
 | Metadados sem segredo de cada `/etc/openfortivpn/<nome>.conf` (SAML se o arquivo não tiver `password`; o `config` padrão do pacote é ignorado) | `/etc/openfortivpn/<nome>.args` |

@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=-/etc/openfortivpn/%i.args
-ExecStart=@OPENFORTIVPN@ -c /etc/openfortivpn/%i.conf $EXTRA_ARGS
+ExecStart=@LIBEXEC@/vpn-tray-run @OPENFORTIVPN@ %i $EXTRA_ARGS
 Restart=no
 OOMScoreAdjust=-100
 KillSignal=SIGINT

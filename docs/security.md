@@ -31,6 +31,8 @@ Tudo que escreve em `/etc` passa por `/usr/local/libexec/vpn-tray/vpn-tray-helpe
 - valida nome, host, porta e hash, e recusa quebras de linha, o que impede injetar linhas como `pppd-plugin = …` no `.conf`;
 - é **autocontido**: não importa código do repositório, porque roda como root e não pode carregar código de uma pasta que o usuário consegue editar. Um teste de contrato garante que ele e o domínio recusam as mesmas entradas.
 
+O lançador `/usr/local/libexec/vpn-tray/vpn-tray-run`, que a unit roda como root, segue as mesmas regras: é autocontido, valida o nome do perfil e só aceita os quatro valores de `DNS_MODE` (`auto`, `resolvconf`, `file`, `off`). Qualquer outro valor recusa a conexão, então o `.args` não serve para passar opções arbitrárias ao openfortivpn.
+
 ### 4. Regras para agentes (preferência)
 
 - O MCP exige `user_confirmed=true` para conectar ou desconectar.
@@ -42,7 +44,7 @@ Tudo que escreve em `/etc` passa por `/usr/local/libexec/vpn-tray/vpn-tray-helpe
 | Arquivo | Permissão | Conteúdo |
 |---|---|---|
 | `/etc/openfortivpn/<nome>.conf` | 0600 (root) | host, porta, usuário, **senha**, realm, trusted-cert |
-| `/etc/openfortivpn/<nome>.args` | 0644 | só metadados: modo de login e host |
+| `/etc/openfortivpn/<nome>.args` | 0644 | só metadados: modo de login, host e, se ajustado, o `DNS_MODE` |
 | `~/.config/vpn-tray/settings.json` | do usuário | VPN padrão, autoconnect, permissões dos agentes |
 | `/etc/vpn-tray/policy.json` | 0644 | só se a senha ao conectar está ligada |
 

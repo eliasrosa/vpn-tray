@@ -1,7 +1,10 @@
 name: Título do PR
 
+# `pull_request` (e não `pull_request_target`): o GitHub passou a barrar
+# `pull_request_target` em repositório público por padrão, e este check só lê o
+# título, então não precisa do token com escrita nem do contexto da base.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:

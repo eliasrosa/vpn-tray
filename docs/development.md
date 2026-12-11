@@ -55,6 +55,7 @@ Regras:
 | um comando novo na CLI | `vpntray/entrypoints/cli.py`, que só chama casos de uso |
 | mexer no menu | `entrypoints/tray/presenter.py` (dados, testável) e depois `app.py` |
 | algo que escreve em `/etc` | `system/vpn-tray-helper`, mais um caso em `tests/test_contract_helper.py` |
+| como a unit chama o openfortivpn (ex.: opções de DNS) | `system/vpn-tray-run` (shell POSIX, autocontido), com teste em `tests/adapters/test_system_files.py` |
 
 Veja [architecture.md](architecture.md) para as camadas.
 

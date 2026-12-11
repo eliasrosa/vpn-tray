@@ -14,7 +14,8 @@ done
 
 echo "==> Parte de sistema (sudo)"
 sudo install -Dm755 -o root -g root "$HERE/system/vpn-tray-helper" /usr/local/libexec/vpn-tray/vpn-tray-helper
-sed "s#@OPENFORTIVPN@#$OFV#" "$HERE/system/vpn-tray@.service" \
+sudo install -Dm755 -o root -g root "$HERE/system/vpn-tray-run" /usr/local/libexec/vpn-tray/vpn-tray-run
+sed -e "s#@OPENFORTIVPN@#$OFV#" -e "s#@LIBEXEC@#/usr/local/libexec/vpn-tray#" "$HERE/system/vpn-tray@.service" \
   | sudo install -Dm644 -o root -g root /dev/stdin /etc/systemd/system/vpn-tray@.service
 sudo install -Dm644 -o root -g root "$HERE/system/50-vpn-tray.rules.in" /usr/local/libexec/vpn-tray/50-vpn-tray.rules.in
 # regra do polkit gerada a partir da política (mantém "pedir senha" se já estava ligada)
